@@ -163,6 +163,28 @@ var SAETZE = {
     ]
   },
 
+  "q2-sprachklassen": {
+    titel: "Wer schafft welche Sprache?", untertitel: "Informatik Q2 LK · Formale Sprachen und Automaten", badge: "Doppelstunde 15–16",
+    hinweis: "Öffnet Umschlag A. Legt jede Sprache in die kleinste Klasse, zu der sie gehört, und prüft dann.",
+    umschlaege: [
+      { id: "A", titel: "Sprachen", modus: "zuordnen",
+        auftrag: "Was reicht, um die Sprache zu erkennen? Endlich viele Zustände, ein Keller oder auch das nicht? n und m stehen für beliebige natürliche Zahlen, w für ein beliebiges Wort über {a, b}.",
+        kategorien: ["regulär", "kontextfrei, nicht regulär", "weder noch"],
+        karten: [
+          { t: "Wörter mit gerader Anzahl a", k: 0, warum: "Zwei Zustände merken sich gerade oder ungerade." },
+          { t: "aⁿ bᵐ", k: 0, warum: "Die Anzahlen hängen nicht zusammen. Der Automat merkt sich nur, ob schon ein b kam." },
+          { t: "aⁿ bⁿ mit n ≤ 15", k: 0, warum: "Die Grenze ist fest, also reichen endlich viele Zustände. Die Sprache ist sogar endlich." },
+          { t: "Parkett-Tickets wie C-42", k: 0, warum: "Dafür habt ihr schon einen DEA und einen regulären Ausdruck." },
+          { t: "korrekt geklammerte Ausdrücke", k: 1, warum: "Der Keller merkt sich die offenen Klammern. Zustände allein können nicht beliebig weit zählen." },
+          { t: "Palindrome über {a, b}", k: 1, warum: "Die erste Hälfte kommt auf den Keller, die zweite wird verglichen. Die Mitte rät der Automat, deshalb ist er nichtdeterministisch." },
+          { t: "gleich viele a und b, beliebige Reihenfolge", k: 1, warum: "Der Keller speichert den aktuellen Überschuss an a oder an b." },
+          { t: "aⁿ bⁿ cⁿ", k: 2, warum: "Beim Vergleich von a und b wird die Anzahl abgebaut. Für c ist sie weg." },
+          { t: "w w (ein Wort zweimal hintereinander)", k: 2, warum: "Der Keller gibt das Wort rückwärts zurück. Hier wird es vorwärts gebraucht." },
+          { t: "aⁿ bᵐ cⁿ dᵐ", k: 2, warum: "Die Vergleiche überkreuzen sich. Beim Prüfen der c liegen die b-Zeichen im Keller oben." }
+        ] }
+    ]
+  },
+
   "ma10-pq": {
     titel: "Viète schreibt das Rezept mit Buchstaben", untertitel: "Mathematik 10 · Quadratische Gleichungen", badge: "Stunde 7",
     hinweis: "Öffnet Umschlag A. Bringt die Streifen in die richtige Reihenfolge. Ein Streifen passt nicht, er kommt zu „übrig“. Die Zahlenrechnung auf dem AB hilft.",
