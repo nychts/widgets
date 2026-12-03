@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lichter-Rätsel</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #1e2a38; color: #f4f4f4;
+         display: flex; flex-direction: column; align-items: center; padding-top: 30px; margin: 0; }
+  h1 { color: #f6b93b; }
+  #feld { display: grid; grid-template-columns: repeat(5, 64px); gap: 5px; }
+  .lampe { width: 64px; height: 64px; background: #2c3e50; border-radius: 10px; cursor: pointer;
+           display: flex; align-items: center; justify-content: center; color: #9aa7b4;
+           border: none; font: inherit; font-size: 1.1em; }
+  .lampe:focus-visible { outline: 3px solid #f4f4f4; }
+  .an { background: #f6b93b; color: #1e2a38; font-weight: bold; }
+  #neu { font-size: 1.1em; padding: 8px 16px; margin-top: 18px; border: none; border-radius: 6px; cursor: pointer; }
+  #meldung { font-size: 1.2em; min-height: 1.5em; }
+</style>
+</head>
+<body>
+<h1>Lichter-Rätsel</h1>
+<div id="feld" role="group" aria-label="25 Lampen, Nummer 0 bis 24"></div>
+<button id="neu" type="button" onclick="neuesSpiel()">Neues Spiel</button>
+<p id="meldung" aria-live="polite">Klicke, bis alle Lampen aus sind.</p>
+<script>
+// Spielfeld: 25 Lampen (Nummer 0 bis 24)
+for (let i = 0; i < 25; i++) {
+  let lampe = document.createElement("button");
+  lampe.type = "button";
+  lampe.className = "lampe";
+  lampe.id = "f" + i;
+  lampe.textContent = i;
+  lampe.setAttribute("onclick", "klick(" + i + ")");
+  document.getElementById("feld").appendChild(lampe);
+}
+
+function schalte(nr) {
+  let lampe = document.getElementById("f" + nr);
+  if (lampe === null) {
+    return;
+  }
+  lampe.classList.toggle("an");
+}
+
+function alleAus() {
+  for (let i = 0; i < 25; i++) {
+    document.getElementById("f" + i).classList.remove("an");
+  }
+}
+
+function anzahlAn() {
+  return document.querySelectorAll(".an").length;
+}
+
+function zeige(text) {
+  document.getElementById("meldung").textContent = text;
+}
+
+// Regeln (für den Beamer-Einstieg): Lampe, rechts daneben, darunter
+let klicks = 0;
+
+function muster(nr) {
+  schalte(nr);
+  schalte(nr + 1);
+  schalte(nr + 5);
+}
+
+function klick(nr) {
+  muster(nr);
+  klicks = klicks + 1;
+  if (anzahlAn() === 0) {
+    zeige("Alle aus nach " + klicks + " Klicks!");
+  } else {
+    zeige("Klicks: " + klicks);
+  }
+}
+
+function neuesSpiel() {
+  alleAus();
+  klicks = 0;
+  zeige("Klicke, bis alle Lampen aus sind.");
+  muster(6);
+  muster(12);
+}
+
+neuesSpiel();
+</script>
+</body>
+</html>
