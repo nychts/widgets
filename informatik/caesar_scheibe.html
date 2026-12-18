@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caesar-Scheibe</title>
+<style>
+  :root{
+    --haupt:#14507d; --akzent:#2c7bb6; --hell:#e3eef8;
+    --gruen:#2a7a3b; --gruenhell:#e8f3ea; --orange:#c45e00; --orangehell:#fdf1e5;
+    --grau:#c9d6e3; --text:#2b2b2b; --textgrau:#555; --bg:#fbfcfe;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; padding:18px; font-family:"Segoe UI",Cambria,Georgia,system-ui,sans-serif;
+    color:var(--text); background:var(--bg); line-height:1.4;}
+  .wrap{max-width:1100px; margin:0 auto;}
+  header.top{background:var(--haupt); color:#fff; border-radius:8px; padding:14px 18px;}
+  header.top h1{font-size:24px; margin:0;}
+  header.top p{margin:4px 0 0; font-size:16px; opacity:.92;}
+  .layout{display:flex; flex-wrap:wrap; gap:18px; margin-top:14px;}
+  .scheibe{flex:1 1 380px; background:#fff; border:1px solid var(--grau); border-radius:8px; padding:8px;}
+  .seite{flex:1 1 380px;}
+  svg{width:100%; height:auto; display:block; max-width:520px; margin:0 auto;}
+  .aussen{fill:var(--hell); stroke:var(--haupt); stroke-width:2;}
+  .innen{fill:var(--orangehell); stroke:var(--orange); stroke-width:2;}
+  .mitte{fill:#fff; stroke:var(--grau); stroke-width:2;}
+  .bk{font-size:20px; font-weight:700; text-anchor:middle; dominant-baseline:central; fill:var(--haupt); cursor:pointer;}
+  .bg{font-size:19px; font-weight:700; text-anchor:middle; dominant-baseline:central; fill:var(--orange); font-family:Consolas,monospace;}
+  .bk.an{fill:#fff;} .bg.an{fill:#fff;}
+  .mark{fill:var(--haupt);} .markg{fill:var(--orange);}
+  .zeiger{fill:none; stroke:var(--gruen); stroke-width:3;}
+  .schl{font-size:44px; font-weight:800; text-anchor:middle; dominant-baseline:central; fill:var(--gruen);}
+  .schlk{font-size:14px; text-anchor:middle; fill:var(--textgrau);}
+  .box{background:#fff; border:1px solid var(--grau); border-radius:8px; padding:12px 14px; margin-bottom:12px;}
+  .box h2{font-size:18px; margin:0 0 8px; color:var(--haupt);}
+  .zeile{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0;}
+  button{font-family:inherit; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:17px;
+    border:1px solid var(--grau); background:#fff; color:var(--haupt); min-height:44px; min-width:44px;}
+  button[aria-pressed=true]{background:var(--haupt); color:#fff; border-color:var(--haupt); font-weight:700;}
+  button:focus-visible, textarea:focus-visible, .bk:focus-visible{outline:3px solid var(--orange); outline-offset:2px;}
+  .gross{font-size:22px; font-weight:800;}
+  textarea{width:100%; font-size:20px; font-family:Consolas,monospace; padding:8px; border:1px solid var(--grau);
+    border-radius:6px; min-height:70px; text-transform:uppercase;}
+  .ausgabe{font-family:Consolas,monospace; font-size:22px; font-weight:700; letter-spacing:2px; padding:10px;
+    background:var(--orangehell); border-radius:6px; min-height:2.2em; word-break:break-word;}
+  .ausgabe.klar{background:var(--hell);}
+  .klein{font-size:14px; color:var(--textgrau);}
+  .paar{font-size:18px; min-height:1.6em;}
+  footer{margin-top:20px; font-size:12px; color:var(--textgrau);}
+  @media (max-width:560px){ body{padding:10px;} header.top h1{font-size:20px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 id="titel">Caesar-Scheibe</h1>
+    <p id="untertitel">Schlüssel einstellen, verschlüsseln, entschlüsseln</p>
+  </header>
+
+  <div class="layout">
+    <div class="scheibe">
+      <svg id="bild" viewBox="0 0 440 440" role="img" aria-label="Caesar-Scheibe: außen Klartext, innen Geheimtext"></svg>
+      <p class="klein" style="text-align:center">Außen: Klartext (blau) · Innen: Geheimtext (orange) · Tippe auf einen Buchstaben.</p>
+      <p class="paar" id="paar" aria-live="polite" style="text-align:center"></p>
+    </div>
+    <div class="seite">
+      <div class="box">
+        <h2>1 · Schlüssel einstellen</h2>
+        <div class="zeile">
+          <button type="button" id="links" aria-label="Schlüssel um 1 kleiner">◀</button>
+          <span class="gross">Schlüssel: <span id="schluessel" aria-live="polite">0</span></span>
+          <button type="button" id="rechts" aria-label="Schlüssel um 1 größer">▶</button>
+        </div>
+        <p class="klein">Pfeiltasten ← → drehen den inneren Ring. Unter A steht immer der Buchstabe, den der Schlüssel angibt.</p>
+      </div>
+      <div class="box">
+        <h2>2 · Was möchtest du tun?</h2>
+        <div class="zeile" role="group" aria-label="Richtung">
+          <button type="button" id="ver" aria-pressed="true">verschlüsseln</button>
+          <button type="button" id="ent" aria-pressed="false">entschlüsseln</button>
+        </div>
+        <label for="eingabe" id="eingabeLabel" class="klein">Klartext eingeben:</label>
+        <textarea id="eingabe" spellcheck="false" autocomplete="off" autocapitalize="characters"></textarea>
+        <p class="klein" id="umlaut" aria-live="polite"></p>
+      </div>
+      <div class="box">
+        <h2 id="ausgabeTitel">Geheimtext</h2>
+        <div class="ausgabe" id="ausgabe" aria-live="polite"></div>
+      </div>
+      <div class="box" id="auftrag"></div>
+    </div>
+  </div>
+  <footer>Caesar-Scheibe · Informatik · frei nutzbar</footer>
+</div>
+
+<script>
+"use strict";
+/* ===== Datensätze (Hash wählt den Satz) ===== */
+var SAETZE = {
+  ds1: { schluessel: 3, richtung: "ver", text: "PINGUIN",
+    auftrag: "Stelle Schlüssel 3 ein und prüfe: Aus PINGUIN wird SLQJXLQ. Dann bearbeite AB 1, Aufgabe 2." },
+  ds3: { schluessel: 1, richtung: "ent", text: "YPFP ATKKL VZXXE FX LNSE",
+    auftrag: "Du bist eine Raubmöwe. Der abgefangene Spruch steht schon im Feld. Stelle nacheinander deine Schlüssel aus dem Wettrennen ein. Ergibt sich ein lesbarer Satz? Dann ruf laut!" },
+  frei: { schluessel: 0, richtung: "ver", text: "",
+    auftrag: "Probiere aus: Was passiert mit dem Schlüssel 13, wenn du zweimal verschlüsselst?" }
+};
+/* ===== ab hier: Mechanik ===== */
+var ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+var state = { k: 0, richtung: "ver", markiert: -1 };
+
+function mod(n, m){ return ((n % m) + m) % m; }
+function ersetzeUmlaute(t){
+  return t.toUpperCase().replace(/Ä/g,"AE").replace(/Ö/g,"OE").replace(/Ü/g,"UE").replace(/ß/g,"SS");
+}
+function caesar(t, k){
+  var s = ersetzeUmlaute(t), aus = "";
+  for (var i = 0; i < s.length; i++){
+    var p = ABC.indexOf(s[i]);
+    aus += p < 0 ? s[i] : ABC[mod(p + k, 26)];
+  }
+  return aus;
+}
+
+var NS = "http://www.w3.org/2000/svg";
+function el(name, attrs, text){
+  var e = document.createElementNS(NS, name);
+  for (var a in attrs) e.setAttribute(a, attrs[a]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function pos(i, r){
+  var w = (i * 360 / 26 - 90) * Math.PI / 180;
+  return { x: 220 + r * Math.cos(w), y: 220 + r * Math.sin(w) };
+}
+function zeichne(){
+  var svg = document.getElementById("bild");
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  svg.appendChild(el("circle", { cx:220, cy:220, r:210, "class":"aussen" }));
+  svg.appendChild(el("circle", { cx:220, cy:220, r:150, "class":"innen" }));
+  svg.appendChild(el("circle", { cx:220, cy:220, r:95, "class":"mitte" }));
+  // Markierung: oberste Position (A außen)
+  var p0 = pos(0, 125), q0 = pos(0, 182);
+  svg.appendChild(el("rect", { x:p0.x-17, y:q0.y-17, width:34, height:(p0.y-q0.y)+34, rx:8, "class":"zeiger" }));
+  for (var i = 0; i < 26; i++){
+    var pa = pos(i, 182);
+    var an = (i === state.markiert);
+    if (an) svg.appendChild(el("circle", { cx:pa.x, cy:pa.y, r:16, "class":"mark" }));
+    var t = el("text", { x:pa.x, y:pa.y, "class":"bk" + (an ? " an" : ""), tabindex:"0", role:"button",
+      "aria-label":"Klartext " + ABC[i] + " wird zu " + ABC[mod(i + state.k, 26)] }, ABC[i]);
+    (function(idx){
+      t.addEventListener("click", function(){ markiere(idx); });
+      t.addEventListener("keydown", function(ev){ if (ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); markiere(idx); } });
+    })(i);
+    svg.appendChild(t);
+    var pg = pos(i, 125);
+    if (an) svg.appendChild(el("circle", { cx:pg.x, cy:pg.y, r:16, "class":"markg" }));
+    svg.appendChild(el("text", { x:pg.x, y:pg.y, "class":"bg" + (an ? " an" : "") }, ABC[mod(i + state.k, 26)]));
+  }
+  svg.appendChild(el("text", { x:220, y:212, "class":"schl" }, String(state.k)));
+  svg.appendChild(el("text", { x:220, y:250, "class":"schlk" }, "Schlüssel"));
+}
+function markiere(i){
+  state.markiert = (state.markiert === i) ? -1 : i;
+  zeige();
+}
+function aktualisiereText(){
+  var ein = document.getElementById("eingabe").value;
+  var aus = caesar(ein, state.richtung === "ver" ? state.k : -state.k);
+  var o = document.getElementById("ausgabe");
+  o.textContent = aus;
+  o.className = "ausgabe" + (state.richtung === "ent" ? " klar" : "");
+  document.getElementById("umlaut").textContent = /[ÄÖÜäöüß]/.test(ein) ? "Umlaute werden ersetzt: Ä → AE, Ö → OE, Ü → UE, ß → SS." : "";
+}
+function zeige(){
+  document.getElementById("schluessel").textContent = state.k;
+  document.getElementById("ver").setAttribute("aria-pressed", state.richtung === "ver");
+  document.getElementById("ent").setAttribute("aria-pressed", state.richtung === "ent");
+  document.getElementById("eingabeLabel").textContent = state.richtung === "ver" ? "Klartext eingeben:" : "Geheimtext eingeben:";
+  document.getElementById("ausgabeTitel").textContent = state.richtung === "ver" ? "Geheimtext" : "Klartext";
+  var paar = document.getElementById("paar");
+  paar.textContent = state.markiert < 0 ? "" :
+    "Klartext " + ABC[state.markiert] + " → Geheimtext " + ABC[mod(state.markiert + state.k, 26)];
+  zeichne();
+  aktualisiereText();
+}
+function dreh(d){ state.k = mod(state.k + d, 26); zeige(); }
+
+function lade(){
+  var h = (location.hash || "").replace("#", "");
+  var s = SAETZE[h] || SAETZE.frei;
+  state.k = s.schluessel; state.richtung = s.richtung; state.markiert = -1;
+  document.getElementById("eingabe").value = s.text;
+  document.getElementById("auftrag").innerHTML = "";
+  var h2 = document.createElement("h2"); h2.textContent = "Auftrag";
+  var p = document.createElement("p"); p.textContent = s.auftrag;
+  document.getElementById("auftrag").appendChild(h2);
+  document.getElementById("auftrag").appendChild(p);
+  zeige();
+}
+
+document.getElementById("links").addEventListener("click", function(){ dreh(-1); });
+document.getElementById("rechts").addEventListener("click", function(){ dreh(1); });
+document.getElementById("ver").addEventListener("click", function(){ state.richtung = "ver"; zeige(); });
+document.getElementById("ent").addEventListener("click", function(){ state.richtung = "ent"; zeige(); });
+document.getElementById("eingabe").addEventListener("input", aktualisiereText);
+document.addEventListener("keydown", function(ev){
+  if (ev.target && ev.target.id === "eingabe") return;
+  if (ev.key === "ArrowLeft"){ ev.preventDefault(); dreh(-1); }
+  if (ev.key === "ArrowRight"){ ev.preventDefault(); dreh(1); }
+});
+window.addEventListener("hashchange", lade);
+lade();
+</script>
+</body>
+</html>

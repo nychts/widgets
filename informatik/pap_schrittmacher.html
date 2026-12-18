@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PAP-Schrittmacher</title>
+<style>
+  :root{
+    --haupt:#14507d; --hell:#e3eef8; --gelb:#fff4d6; --gruen:#2a7a3b; --gruenhell:#e8f3ea;
+    --orange:#c45e00; --orangehell:#fdf1e5; --grau:#c9d6e3; --text:#2b2b2b; --textgrau:#555; --bg:#fbfcfe;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; padding:16px; font-family:"Segoe UI",Cambria,Georgia,system-ui,sans-serif; color:var(--text); background:var(--bg); line-height:1.4;}
+  .wrap{max-width:1200px; margin:0 auto;}
+  header.top{background:var(--haupt); color:#fff; border-radius:8px; padding:12px 18px;}
+  header.top h1{font-size:23px; margin:0;}
+  header.top p{margin:4px 0 0; font-size:16px; opacity:.92;}
+  .layout{display:flex; flex-wrap:wrap; gap:16px; margin-top:12px;}
+  .plan{flex:1 1 520px; background:#fff; border:1px solid var(--grau); border-radius:8px; padding:6px;}
+  .seite{flex:1 1 400px;}
+  svg{width:100%; height:auto; display:block;}
+  .box{background:#fff; border:1px solid var(--grau); border-radius:8px; padding:12px 14px; margin-bottom:12px;}
+  .box h2{font-size:17px; margin:0 0 8px; color:var(--haupt);}
+  .zeile{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0;}
+  button{font-family:inherit; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:16px; border:1px solid var(--grau);
+    background:#fff; color:var(--haupt); min-height:44px;}
+  button.haupt{background:var(--haupt); color:#fff; border-color:var(--haupt); font-weight:700;}
+  button[aria-pressed=true]{background:var(--haupt); color:#fff; border-color:var(--haupt); font-weight:700;}
+  button:disabled{opacity:.45; cursor:default;}
+  button:focus-visible, input:focus-visible{outline:3px solid var(--orange); outline-offset:2px;}
+  input[type=text], input[type=number]{font-size:18px; font-family:Consolas,monospace; padding:6px 8px; border:1px solid var(--grau); border-radius:6px;}
+  input[type=text]{width:100%; text-transform:uppercase;}
+  input[type=number]{width:80px;}
+  label{font-size:14px; color:var(--textgrau);}
+  .meldung{font-size:17px; padding:10px; border-radius:6px; background:var(--hell); min-height:2.4em;}
+  .meldung.warn{background:var(--orangehell);}
+  .frage{display:none; margin-top:8px; padding:10px; border-radius:6px; background:var(--gelb);}
+  .frage.an{display:block;}
+  .frage p{margin:0 0 8px; font-weight:700;}
+  table{border-collapse:collapse; width:100%; font-size:15px;}
+  th,td{border:1px solid var(--grau); padding:4px 6px; text-align:center;}
+  th{background:#eef2f6;}
+  td.mono{font-family:Consolas,monospace; font-weight:700; letter-spacing:1px; white-space:pre;}
+  tr.neu{background:var(--gruenhell);}
+  .tabwrap{max-height:320px; overflow:auto;}
+  .werte{display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:16px;}
+  .werte b{color:var(--haupt);}
+  .werte span.mono{font-family:Consolas,monospace; font-weight:700; white-space:pre;}
+  /* SVG */
+  .kn{stroke:#333; stroke-width:1.6;}
+  .kn.start{fill:var(--gruenhell);} .kn.io{fill:var(--hell);} .kn.aktion{fill:#fff;} .kn.raute{fill:var(--gelb);}
+  .kn.aktiv{stroke:var(--gruen); stroke-width:5;}
+  .kt{font-size:14px; text-anchor:middle; dominant-baseline:central; fill:#222;}
+  .kante{fill:none; stroke:#333; stroke-width:1.6;}
+  .kante.rueck{stroke:var(--orange); stroke-width:2.6;}
+  .kl{font-size:13px; fill:#333;}
+  footer{margin-top:18px; font-size:12px; color:var(--textgrau);}
+  @media (max-width:560px){ body{padding:8px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 id="titel">PAP-Schrittmacher</h1>
+    <p id="untertitel">Die Maschine führt den Plan Schritt für Schritt aus</p>
+  </header>
+
+  <div class="layout">
+    <div class="plan">
+      <div class="zeile" role="group" aria-label="Welcher Plan?" id="varianten" style="padding:4px 6px"></div>
+      <svg id="bild" role="img" aria-label="Programmablaufplan. Der grün umrandete Kasten ist der aktuelle Schritt."></svg>
+    </div>
+    <div class="seite">
+      <div class="box">
+        <h2>Eingabe</h2>
+        <div id="eingaben"></div>
+      </div>
+      <div class="box">
+        <h2>Steuerung</h2>
+        <div class="zeile">
+          <button type="button" class="haupt" id="schritt">Nächster Schritt ▶</button>
+          <button type="button" id="abspielen" aria-pressed="false">Abspielen</button>
+          <button type="button" id="neu">Neu starten</button>
+        </div>
+        <div class="meldung" id="meldung" aria-live="polite"></div>
+        <div class="frage" id="frage">
+          <p id="frageText">Du bist die Maschine. Ist der Text lesbar?</p>
+          <div class="zeile">
+            <button type="button" id="fja">ja</button>
+            <button type="button" id="fnein">nein</button>
+          </div>
+        </div>
+      </div>
+      <div class="box">
+        <h2>Werte gerade</h2>
+        <div class="werte" id="werte"></div>
+      </div>
+      <div class="box">
+        <h2>Trace-Tabelle</h2>
+        <div class="tabwrap"><table id="trace"></table></div>
+      </div>
+    </div>
+  </div>
+  <footer>PAP-Schrittmacher · Informatik · frei nutzbar</footer>
+</div>
+
+<script>
+"use strict";
+var ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+function mod(n, m){ return ((n % m) + m) % m; }
+function normal(t){ return t.toUpperCase().replace(/Ä/g,"AE").replace(/Ö/g,"OE").replace(/Ü/g,"UE").replace(/ß/g,"SS"); }
+function caesar(t, k){
+  var s = normal(t), aus = "";
+  for (var i = 0; i < s.length; i++){ var p = ABC.indexOf(s[i]); aus += p < 0 ? s[i] : ABC[mod(p + k, 26)]; }
+  return aus;
+}
+function zeigeZ(z){ return z === " " ? "Leerzeichen" : z; }
+
+/* ===== Maschinen (Datensätze) =====
+   Knoten: id, typ (start|io|aktion|frage), text (\n = Zeilenumbruch), c (Spalte), r (Zeile)
+   Kanten: von, nach, pkt (Zwischenpunkte [c,r]), label, rueck (orange)
+   schritt(id, s): führt den Knoten aus, gibt die nächste id zurück */
+var MASCHINEN = {
+  ds2: {
+    titel: "Die Verschlüsselungsmaschine",
+    untertitel: "Caesar-Verfahren als Programmablaufplan",
+    varianten: [
+      { id: "richtig", name: "Plan der Pinguine" },
+      { id: "kaputt", name: "Maschine des Ingenieurs" }
+    ],
+    eingaben: [
+      { id: "klar", typ: "text", label: "Klartext", wert: "OH NEIN" },
+      { id: "k", typ: "zahl", label: "Schlüssel (0–25)", wert: 3 }
+    ],
+    knoten: function(v){
+      var n = [
+        { id: "start", typ: "start", text: "Start", c: 0, r: 0 },
+        { id: "ein", typ: "io", text: "Eingabe:\nKlartext, Schlüssel", c: 0, r: 1 },
+        { id: "leer", typ: "aktion", text: "Setze Geheimtext\nauf leer", c: 0, r: 2 },
+        { id: "weiter", typ: "frage", text: v === "kaputt" ? "Weitere Zeichen\nim Geheimtext?" : "Weitere Zeichen\nim Klartext?", c: 0, r: 3 },
+        { id: "nimm", typ: "aktion", text: "Nimm das\nnächste Zeichen", c: 0, r: 4 },
+        { id: "buchst", typ: "frage", text: "Ist das Zeichen\nein Buchstabe?", c: 0, r: 5 },
+        { id: "versch", typ: "aktion", text: "Verschiebe um den\nSchlüssel, hänge an\nden Geheimtext an", c: -1, r: 6 },
+        { id: "aus", typ: "io", text: "Ausgabe:\nGeheimtext", c: 1, r: 3 },
+        { id: "ende", typ: "start", text: "Ende", c: 1, r: 4 }
+      ];
+      if (v !== "kaputt") n.push({ id: "unver", typ: "aktion", text: "Hänge das Zeichen\nunverändert an den\nGeheimtext an", c: 1, r: 6 });
+      return n;
+    },
+    kanten: function(v){
+      var k = [
+        { von: "start", nach: "ein" }, { von: "ein", nach: "leer" }, { von: "leer", nach: "weiter" },
+        { von: "weiter", nach: "nimm", label: "ja" }, { von: "weiter", nach: "aus", label: "nein" },
+        { von: "aus", nach: "ende" }, { von: "nimm", nach: "buchst" },
+        { von: "buchst", nach: "versch", pkt: [[-1, 5]], label: "ja" },
+        { von: "versch", nach: "weiter", pkt: [[-1, 7], [-2, 7], [-2, 3]], rueck: true }
+      ];
+      if (v === "kaputt") k.push({ von: "buchst", nach: "weiter", pkt: [[1, 5], [1, 7], [-2, 7], [-2, 3]], label: "nein" });
+      else {
+        k.push({ von: "buchst", nach: "unver", pkt: [[1, 5]], label: "nein" });
+        k.push({ von: "unver", nach: "weiter", pkt: [[1, 7], [-2, 7], [-2, 3]], rueck: true });
+      }
+      return k;
+    },
+    spalten: ["Runde", "Weitere Zeichen?", "Zeichen", "Buchstabe?", "Geheimtext bisher"],
+    werte: function(s){
+      return [["Klartext", s.klar], ["Schlüssel", String(s.k)], ["Zeichen", s.zeichen === null ? "–" : zeigeZ(s.zeichen)],
+        ["schon gelesen", s.pos + " von " + s.klar.length + " Zeichen"], ["Geheimtext", s.geheim === null ? "–" : (s.geheim === "" ? "(leer)" : s.geheim)]];
+    },
+    init: function(e){ return { klar: normal(e.klar), k: mod(parseInt(e.k, 10) || 0, 26), geheim: null, pos: 0, zeichen: null }; },
+    schritt: function(id, s, v, log){
+      switch (id){
+        case "start": return { nach: "ein", text: "Die Maschine startet." };
+        case "ein": return { nach: "leer", text: "Eingabe gelesen: " + s.klar + ", Schlüssel " + s.k + "." };
+        case "leer": s.geheim = ""; return { nach: "weiter", text: "Der Geheimtext ist jetzt leer." };
+        case "weiter":
+          var basis = v === "kaputt" ? s.geheim : s.klar;
+          var ja = s.pos < basis.length;
+          log.neu([log.anzahl() + 1, ja ? "ja" : "nein", "", "", ""]);
+          return { nach: ja ? "nimm" : "aus", text: (v === "kaputt" ? "Im Geheimtext (" + (s.geheim === "" ? "leer" : s.geheim) + ")" : "Im Klartext") +
+            " gibt es " + (ja ? "noch Zeichen: ja." : "keine weiteren Zeichen: nein.") };
+        case "nimm": s.zeichen = s.klar[s.pos]; s.pos++; log.setze(2, zeigeZ(s.zeichen));
+          return { nach: "buchst", text: "Das nächste Zeichen ist " + zeigeZ(s.zeichen) + "." };
+        case "buchst":
+          var b = ABC.indexOf(s.zeichen) >= 0; log.setze(3, b ? "ja" : "nein");
+          return { nach: b ? "versch" : (v === "kaputt" ? "weiter" : "unver"), text: zeigeZ(s.zeichen) + (b ? " ist ein Buchstabe." : " ist kein Buchstabe.") };
+        case "versch": var g = caesar(s.zeichen, s.k); s.geheim += g; log.setze(4, s.geheim);
+          return { nach: "weiter", text: s.zeichen + " wird um " + s.k + " verschoben: " + g + "." };
+        case "unver": s.geheim += s.zeichen; log.setze(4, s.geheim);
+          return { nach: "weiter", text: zeigeZ(s.zeichen) + " wird unverändert angehängt." };
+        case "aus": log.setze(4, "Ausgabe: " + (s.geheim === "" ? "(leer)" : s.geheim));
+          return { nach: "ende", text: "Ausgabe: " + (s.geheim === "" ? "(leer)" : s.geheim) };
+        case "ende": return { nach: null, text: "Fertig." };
+      }
+    }
+  },
+
+  ds3: {
+    titel: "Der Brute-Force-Angriff",
+    untertitel: "Alle Schlüssel durchprobieren, bis der Text lesbar ist",
+    varianten: [
+      { id: "richtig", name: "Plan der Möwen" },
+      { id: "kaputt", name: "Plan von Möwe Kurt" }
+    ],
+    eingaben: [
+      { id: "geheim", typ: "text", label: "Geheimtext", wert: "CX NDOW" }
+    ],
+    knoten: function(v){
+      return [
+        { id: "start", typ: "start", text: "Start", c: 0, r: 0 },
+        { id: "ein", typ: "io", text: "Eingabe:\nGeheimtext", c: 0, r: 1 },
+        { id: "setze", typ: "aktion", text: "Setze Schlüssel\nauf 1", c: 0, r: 2 },
+        { id: "entschl", typ: "aktion", text: "Entschlüssele den\nGeheimtext mit\ndem Schlüssel", c: 0, r: 3 },
+        { id: "lesbar", typ: "frage", text: "Ist der Text\nlesbar?", c: 0, r: 4 },
+        { id: "erhoehe", typ: "aktion", text: "Erhöhe den\nSchlüssel um 1", c: -1, r: 5 },
+        { id: "aus", typ: "io", text: "Ausgabe: Schlüssel\nund Klartext", c: 1, r: 5 },
+        { id: "ende", typ: "start", text: "Ende", c: 1, r: 6 }
+      ];
+    },
+    kanten: function(v){
+      return [
+        { von: "start", nach: "ein" }, { von: "ein", nach: "setze" }, { von: "setze", nach: "entschl" },
+        { von: "entschl", nach: "lesbar" },
+        { von: "lesbar", nach: "erhoehe", pkt: [[-1, 4]], label: "nein" },
+        { von: "lesbar", nach: "aus", pkt: [[1, 4]], label: "ja" },
+        { von: "aus", nach: "ende" },
+        v === "kaputt"
+          ? { von: "erhoehe", nach: "setze", pkt: [[-1, 6], [-2, 6], [-2, 2]], rueck: true }
+          : { von: "erhoehe", nach: "entschl", pkt: [[-1, 6], [-2, 6], [-2, 3]], rueck: true }
+      ];
+    },
+    spalten: ["Versuch", "Schlüssel", "entschlüsselter Text", "lesbar?"],
+    werte: function(s){
+      return [["Geheimtext", s.geheim], ["Schlüssel", s.k === null ? "–" : String(s.k)], ["Text", s.text === null ? "–" : s.text]];
+    },
+    init: function(e){ return { geheim: normal(e.geheim), k: null, text: null }; },
+    schritt: function(id, s, v, log, antwort){
+      switch (id){
+        case "start": return { nach: "ein", text: "Die Möwen-Maschine startet." };
+        case "ein": return { nach: "setze", text: "Abgefangener Geheimtext: " + s.geheim };
+        case "setze": s.k = 1; return { nach: "entschl", text: "Der Schlüssel ist jetzt 1." };
+        case "entschl": s.text = caesar(s.geheim, -s.k); log.neu([log.anzahl() + 1, String(s.k), s.text, ""]);
+          return { nach: "lesbar", text: "Mit Schlüssel " + s.k + " entsteht: " + s.text };
+        case "lesbar":
+          if (antwort === undefined) return { frage: true };
+          log.setze(3, antwort ? "ja" : "nein");
+          return { nach: antwort ? "aus" : "erhoehe", text: antwort ? "Lesbar!" : "Nicht lesbar." };
+        case "erhoehe": s.k++; return { nach: v === "kaputt" ? "setze" : "entschl", text: "Der Schlüssel wird " + s.k + "." };
+        case "aus": return { nach: "ende", text: "Ausgabe: Schlüssel " + s.k + ", Klartext " + s.text };
+        case "ende": return { nach: null, text: "Fertig. Die Möwen lesen mit." };
+      }
+    }
+  }
+};
+
+/* ===== Zeichnen ===== */
+var NS = "http://www.w3.org/2000/svg";
+var SPX = { "-2": 28, "-1": 160, "0": 380, "1": 600 };
+function px(c){ return SPX[String(c)]; }
+function py(r){ return 40 + r * 82; }
+var GROESSE = { start: [96, 36], io: [190, 50], aktion: [180, 56], frage: [196, 70] };
+function el(name, attrs, text){
+  var e = document.createElementNS(NS, name);
+  for (var a in attrs) e.setAttribute(a, attrs[a]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function halb(k, richtung){ var g = GROESSE[k.typ]; return richtung === "v" ? g[1] / 2 : g[0] / 2; }
+
+var M, V, S, LOG, aktuell, zustand, timer = null, schritte = 0, wartetFrage = false, kurtRunden = 0;
+
+function zeichne(){
+  var svg = document.getElementById("bild");
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  var knoten = M.knoten(V), kanten = M.kanten(V), byId = {};
+  knoten.forEach(function(k){ byId[k.id] = k; });
+  var maxR = 0; knoten.forEach(function(k){ if (k.r > maxR) maxR = k.r; });
+  svg.setAttribute("viewBox", "0 0 720 " + (py(maxR + 1) + 10));
+  var defs = el("defs", {});
+  [["pf", "#333"], ["pfo", "#c45e00"]].forEach(function(m){
+    var mk = el("marker", { id: m[0], viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
+    mk.appendChild(el("path", { d: "M0,0 L10,5 L0,10 z", fill: m[1] }));
+    defs.appendChild(mk);
+  });
+  svg.appendChild(defs);
+  kanten.forEach(function(k){
+    var a = byId[k.von], b = byId[k.nach];
+    var pts = [[px(a.c), py(a.r)]];
+    (k.pkt || []).forEach(function(p){ pts.push([px(p[0]), py(p[1])]); });
+    pts.push([px(b.c), py(b.r)]);
+    // Ende kürzen, damit der Pfeil am Rand des Zielknotens sitzt
+    var p1 = pts[pts.length - 2], p2 = pts[pts.length - 1];
+    if (p1[0] === p2[0]) p2[1] += (p1[1] < p2[1] ? -1 : 1) * halb(b, "v");
+    else p2[0] += (p1[0] < p2[0] ? -1 : 1) * halb(b, "h");
+    svg.appendChild(el("polyline", { points: pts.map(function(p){ return p.join(","); }).join(" "),
+      "class": "kante" + (k.rueck ? " rueck" : ""), "marker-end": "url(#" + (k.rueck ? "pfo" : "pf") + ")" }));
+    if (k.label){
+      var q = pts[1], s0 = pts[0], lx, ly;
+      if (s0[0] === q[0]){ lx = s0[0] + 10; ly = s0[1] + halb(a, "v") + 14; }
+      else { lx = s0[0] + (q[0] > s0[0] ? 1 : -1) * (halb(a, "h") + 10); ly = s0[1] - 8; }
+      svg.appendChild(el("text", { x: lx, y: ly, "class": "kl", "text-anchor": s0[0] === q[0] ? "start" : (q[0] > s0[0] ? "start" : "end") }, k.label));
+    }
+  });
+  knoten.forEach(function(k){
+    var x = px(k.c), y = py(k.r), g = GROESSE[k.typ], w = g[0], h = g[1], form;
+    var kl = "kn " + (k.typ === "frage" ? "raute" : k.typ) + (k.id === aktuell ? " aktiv" : "");
+    if (k.typ === "start") form = el("rect", { x: x - w/2, y: y - h/2, width: w, height: h, rx: h/2, "class": kl });
+    else if (k.typ === "aktion") form = el("rect", { x: x - w/2, y: y - h/2, width: w, height: h, "class": kl });
+    else if (k.typ === "io") form = el("polygon", { points: [[x - w/2 + 14, y - h/2], [x + w/2, y - h/2], [x + w/2 - 14, y + h/2], [x - w/2, y + h/2]].map(function(p){ return p.join(","); }).join(" "), "class": kl });
+    else form = el("polygon", { points: [[x, y - h/2], [x + w/2, y], [x, y + h/2], [x - w/2, y]].map(function(p){ return p.join(","); }).join(" "), "class": kl });
+    svg.appendChild(form);
+    var zeilen = k.text.split("\n");
+    zeilen.forEach(function(z, i){
+      svg.appendChild(el("text", { x: x, y: y + (i - (zeilen.length - 1) / 2) * 16, "class": "kt" }, z));
+    });
+  });
+}
+
+/* ===== Trace-Tabelle ===== */
+function neuesLog(){
+  var zeilen = [];
+  return {
+    neu: function(r){ zeilen.push(r); },
+    setze: function(i, w){ if (zeilen.length) zeilen[zeilen.length - 1][i] = w; },
+    anzahl: function(){ return zeilen.length; },
+    zeilen: zeilen
+  };
+}
+function zeigeTrace(){
+  var t = document.getElementById("trace");
+  t.innerHTML = "";
+  var tr = document.createElement("tr");
+  M.spalten.forEach(function(s){ var th = document.createElement("th"); th.textContent = s; tr.appendChild(th); });
+  t.appendChild(tr);
+  LOG.zeilen.forEach(function(z, i){
+    var r = document.createElement("tr");
+    if (i === LOG.zeilen.length - 1) r.className = "neu";
+    z.forEach(function(w, j){
+      var td = document.createElement("td");
+      if (j === z.length - 1 || (M === MASCHINEN.ds3 && j === 2)) td.className = "mono";
+      td.textContent = w; r.appendChild(td);
+    });
+    t.appendChild(r);
+  });
+  var w = t.parentNode; w.scrollTop = w.scrollHeight;
+}
+function zeigeWerte(){
+  var w = document.getElementById("werte");
+  w.innerHTML = "";
+  M.werte(zustand).forEach(function(p){
+    var b = document.createElement("b"); b.textContent = p[0];
+    var s = document.createElement("span"); s.className = "mono"; s.textContent = p[1];
+    w.appendChild(b); w.appendChild(s);
+  });
+}
+function meldung(t, warn){
+  var m = document.getElementById("meldung");
+  m.textContent = t; m.className = "meldung" + (warn ? " warn" : "");
+}
+
+/* ===== Ablauf ===== */
+function eingabenLesen(){
+  var e = {};
+  M.eingaben.forEach(function(f){ e[f.id] = document.getElementById("in_" + f.id).value; });
+  return e;
+}
+function neustart(){
+  stop();
+  zustand = M.init(eingabenLesen());
+  LOG = neuesLog(); aktuell = "start"; schritte = 0; kurtRunden = 0; wartetFrage = false;
+  document.getElementById("frage").className = "frage";
+  document.getElementById("schritt").disabled = false;
+  meldung("Bereit. Der grüne Rahmen zeigt, wo die Maschine gerade ist.");
+  zeichne(); zeigeWerte(); zeigeTrace();
+}
+function schritt(antwort){
+  if (aktuell === null || (wartetFrage && antwort === undefined)) return;
+  var erg = M.schritt(aktuell, zustand, V, LOG, antwort);
+  if (erg.frage){
+    wartetFrage = true; stop();
+    document.getElementById("frageText").textContent = "Du bist die Maschine. Ist „" + zustand.text + "“ lesbar?";
+    document.getElementById("frage").className = "frage an";
+    document.getElementById("schritt").disabled = true;
+    meldung("Lies den Text. Entscheide: ja oder nein?");
+    document.getElementById("fja").focus();
+    return;
+  }
+  wartetFrage = false;
+  document.getElementById("frage").className = "frage";
+  document.getElementById("schritt").disabled = false;
+  schritte++;
+  var vorher = aktuell;
+  aktuell = erg.nach;
+  var warn = false, text = erg.text;
+  if (M === MASCHINEN.ds3 && V === "kaputt" && vorher === "erhoehe"){ kurtRunden++; }
+  if (kurtRunden >= 3){ text += " Schau dir die Spalte Schlüssel an. Was fällt dir auf?"; warn = true; }
+  if (schritte > 400){ text = "Die Maschine hört nicht auf. Ist das eine Endlosschleife?"; warn = true; aktuell = null; }
+  if (aktuell === null){ stop(); document.getElementById("schritt").disabled = true; }
+  meldung(text, warn);
+  zeichne(); zeigeWerte(); zeigeTrace();
+}
+function stop(){
+  if (timer){ clearInterval(timer); timer = null; }
+  document.getElementById("abspielen").setAttribute("aria-pressed", "false");
+  document.getElementById("abspielen").textContent = "Abspielen";
+}
+function abspielen(){
+  if (timer){ stop(); return; }
+  if (aktuell === null) neustart();
+  document.getElementById("abspielen").setAttribute("aria-pressed", "true");
+  document.getElementById("abspielen").textContent = "Anhalten";
+  timer = setInterval(function(){ if (aktuell === null || wartetFrage) stop(); else schritt(); }, 650);
+}
+
+function baueOberflaeche(){
+  document.getElementById("titel").textContent = M.titel;
+  document.getElementById("untertitel").textContent = M.untertitel;
+  var vb = document.getElementById("varianten"); vb.innerHTML = "";
+  M.varianten.forEach(function(va){
+    var b = document.createElement("button"); b.type = "button"; b.textContent = va.name;
+    b.setAttribute("aria-pressed", va.id === V);
+    b.addEventListener("click", function(){ V = va.id; baueOberflaeche(); neustart(); });
+    vb.appendChild(b);
+  });
+  var ein = document.getElementById("eingaben");
+  if (!ein.dataset.fuer || ein.dataset.fuer !== M.titel){
+    ein.innerHTML = ""; ein.dataset.fuer = M.titel;
+    M.eingaben.forEach(function(f){
+      var l = document.createElement("label"); l.setAttribute("for", "in_" + f.id); l.textContent = f.label;
+      var i = document.createElement("input"); i.id = "in_" + f.id;
+      i.type = f.typ === "zahl" ? "number" : "text"; i.value = f.wert;
+      if (f.typ === "zahl"){ i.min = 0; i.max = 25; }
+      i.autocomplete = "off"; i.spellcheck = false;
+      i.addEventListener("change", neustart);
+      var d = document.createElement("div"); d.style.margin = "4px 0 8px";
+      d.appendChild(l); d.appendChild(document.createElement("br")); d.appendChild(i);
+      ein.appendChild(d);
+    });
+  }
+}
+function lade(){
+  var h = (location.hash || "").replace("#", "");
+  M = MASCHINEN[h] || MASCHINEN.ds2;
+  V = M.varianten[0].id;
+  document.getElementById("eingaben").dataset.fuer = "";
+  baueOberflaeche(); neustart();
+}
+document.getElementById("schritt").addEventListener("click", function(){ schritt(); });
+document.getElementById("neu").addEventListener("click", neustart);
+document.getElementById("abspielen").addEventListener("click", abspielen);
+document.getElementById("fja").addEventListener("click", function(){ schritt(true); document.getElementById("schritt").focus(); });
+document.getElementById("fnein").addEventListener("click", function(){ schritt(false); document.getElementById("schritt").focus(); });
+document.addEventListener("keydown", function(ev){
+  if (ev.target && ev.target.tagName === "INPUT") return;
+  if (ev.key === "ArrowRight"){ ev.preventDefault(); schritt(); }
+});
+window.addEventListener("hashchange", lade);
+lade();
+</script>
+</body>
+</html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caesar-Knacker</title>
+<style>
+  :root{
+    --haupt:#14507d; --hell:#e3eef8; --gruen:#2a7a3b; --gruenhell:#e8f3ea;
+    --orange:#c45e00; --orangehell:#fdf1e5; --grau:#c9d6e3; --text:#2b2b2b; --textgrau:#555; --bg:#fbfcfe;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; padding:16px; font-family:"Segoe UI",Cambria,Georgia,system-ui,sans-serif; color:var(--text); background:var(--bg); line-height:1.4;}
+  .wrap{max-width:1150px; margin:0 auto;}
+  header.top{background:var(--haupt); color:#fff; border-radius:8px; padding:12px 18px;}
+  header.top h1{font-size:23px; margin:0;}
+  header.top p{margin:4px 0 0; font-size:16px; opacity:.92;}
+  .layout{display:flex; flex-wrap:wrap; gap:16px; margin-top:12px;}
+  .links{flex:1 1 520px;} .rechts{flex:1 1 360px;}
+  .box{background:#fff; border:1px solid var(--grau); border-radius:8px; padding:12px 14px; margin-bottom:12px;}
+  .box h2{font-size:17px; margin:0 0 8px; color:var(--haupt);}
+  .zeile{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0;}
+  button{font-family:inherit; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:16px; border:1px solid var(--grau);
+    background:#fff; color:var(--haupt); min-height:44px;}
+  button[aria-pressed=true]{background:var(--haupt); color:#fff; border-color:var(--haupt); font-weight:700;}
+  button:focus-visible, textarea:focus-visible{outline:3px solid var(--orange); outline-offset:2px;}
+  textarea{width:100%; font-size:19px; font-family:Consolas,monospace; padding:8px; border:1px solid var(--grau); border-radius:6px; min-height:64px; text-transform:uppercase;}
+  table{border-collapse:collapse; width:100%;}
+  td{border-bottom:1px solid #e6ecf2; padding:3px 6px; vertical-align:middle;}
+  td.k{width:56px; text-align:center; font-weight:700; color:var(--haupt);}
+  td.t{font-family:Consolas,monospace; font-size:17px; letter-spacing:1px; word-break:break-word;}
+  td.b{width:96px; text-align:right;}
+  td.b button{min-height:36px; padding:4px 10px; font-size:14px;}
+  tr.treffer td{background:var(--gruenhell);}
+  tr.treffer td.t{font-weight:700; color:var(--gruen);}
+  .liste{max-height:560px; overflow:auto;}
+  .balken{display:grid; grid-template-columns:repeat(26, 1fr); gap:2px; align-items:end; height:180px; padding-top:8px;}
+  .balken div{background:var(--hell); border:1px solid var(--haupt); border-bottom:none; position:relative; min-height:1px;}
+  .balken div.max{background:var(--orange); border-color:var(--orange);}
+  .achse{display:grid; grid-template-columns:repeat(26, 1fr); gap:2px; font-size:12px; text-align:center; font-family:Consolas,monospace;}
+  .zahlen{display:grid; grid-template-columns:repeat(26, 1fr); gap:2px; font-size:11px; text-align:center; color:var(--textgrau);}
+  .klein{font-size:14px; color:var(--textgrau);}
+  .meldung{font-size:16px; padding:8px 10px; border-radius:6px; background:var(--hell); margin-top:8px;}
+  footer{margin-top:18px; font-size:12px; color:var(--textgrau);}
+  @media (max-width:560px){ body{padding:8px;} td.t{font-size:15px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Caesar-Knacker</h1>
+    <p>Alle Schlüssel auf einmal ausprobieren</p>
+  </header>
+  <div class="layout">
+    <div class="links">
+      <div class="box">
+        <h2>Abgefangener Geheimtext</h2>
+        <div class="zeile" id="zettel" role="group" aria-label="Abgefangene Zettel"></div>
+        <label for="geheim" class="klein">Geheimtext (du kannst auch selbst einen eintippen):</label>
+        <textarea id="geheim" spellcheck="false" autocomplete="off" autocapitalize="characters"></textarea>
+      </div>
+      <div class="box">
+        <h2>Alle Schlüssel</h2>
+        <p class="klein">Lies die Zeilen. Findest du einen lesbaren Satz? Markiere ihn mit „lesbar!“.</p>
+        <div class="liste"><table id="liste"></table></div>
+        <div class="meldung" id="meldung" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="rechts">
+      <div class="box">
+        <h2>Wie oft kommt jeder Buchstabe vor?</h2>
+        <div class="balken" id="balken" aria-hidden="true"></div>
+        <div class="achse" id="achse" aria-hidden="true"></div>
+        <div class="zahlen" id="zahlen" aria-hidden="true"></div>
+        <p class="meldung" id="haeufig" aria-live="polite"></p>
+        <p class="klein">Im Deutschen ist E der häufigste Buchstabe, danach kommen N, I, S und R.</p>
+      </div>
+      <div class="box" id="auftrag"></div>
+    </div>
+  </div>
+  <footer>Caesar-Knacker · Informatik · frei nutzbar</footer>
+</div>
+
+<script>
+"use strict";
+/* ===== Datensätze (Hash wählt den Satz) ===== */
+var SAETZE = {
+  ds3: {
+    auftrag: "Ihr seid die Raubmöwen. Diese drei Zettel der Pinguine habt ihr abgefangen. Knackt jeden Zettel und notiert auf dem AB Schlüssel und Klartext.",
+    zettel: [
+      { name: "Zettel 1", text: "INJ KNXHMJ QNJLJS NR PZJMQMFZX" },
+      { name: "Zettel 2", text: "BDGVTC ZDBBI SPH KTGHDGVJCVHHRWXUU" },
+      { name: "Zettel 3", text: "VAW HARRS TWKLWDDWF OAJ BWLRL HWJ TJAWX" }
+    ]
+  },
+  frei: {
+    auftrag: "Tippe einen Caesar-Geheimtext ein. Der Knacker zeigt alle 25 Möglichkeiten.",
+    zettel: []
+  }
+};
+/* ===== ab hier: Mechanik ===== */
+var ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+var markiert = {};
+function mod(n, m){ return ((n % m) + m) % m; }
+function normal(t){ return t.toUpperCase().replace(/Ä/g,"AE").replace(/Ö/g,"OE").replace(/Ü/g,"UE").replace(/ß/g,"SS"); }
+function caesar(t, k){
+  var s = normal(t), aus = "";
+  for (var i = 0; i < s.length; i++){ var p = ABC.indexOf(s[i]); aus += p < 0 ? s[i] : ABC[mod(p + k, 26)]; }
+  return aus;
+}
+function liste(){
+  var g = normal(document.getElementById("geheim").value);
+  var t = document.getElementById("liste");
+  t.innerHTML = "";
+  for (var k = 1; k <= 25; k++){
+    var tr = document.createElement("tr");
+    if (markiert[k]) tr.className = "treffer";
+    var a = document.createElement("td"); a.className = "k"; a.textContent = k;
+    var b = document.createElement("td"); b.className = "t"; b.textContent = caesar(g, -k);
+    var c = document.createElement("td"); c.className = "b";
+    var btn = document.createElement("button"); btn.type = "button";
+    btn.textContent = "lesbar!"; btn.setAttribute("aria-pressed", markiert[k] ? "true" : "false");
+    btn.setAttribute("aria-label", "Schlüssel " + k + " als lesbar markieren");
+    (function(kk){ btn.addEventListener("click", function(){ markiert[kk] = !markiert[kk]; liste(); meldung(); }); })(k);
+    c.appendChild(btn);
+    tr.appendChild(a); tr.appendChild(b); tr.appendChild(c);
+    t.appendChild(tr);
+  }
+}
+function meldung(){
+  var ks = Object.keys(markiert).filter(function(k){ return markiert[k]; });
+  var m = document.getElementById("meldung");
+  if (!ks.length){ m.textContent = "Noch kein Schlüssel markiert. Höchstens 25 Versuche, dann hast du ihn."; return; }
+  var g = normal(document.getElementById("geheim").value);
+  m.textContent = "Markiert: Schlüssel " + ks.join(", ") + ". Klartext: " + ks.map(function(k){ return caesar(g, -k); }).join(" / ");
+}
+function haeufigkeit(){
+  var g = normal(document.getElementById("geheim").value);
+  var z = new Array(26).fill(0), n = 0;
+  for (var i = 0; i < g.length; i++){ var p = ABC.indexOf(g[i]); if (p >= 0){ z[p]++; n++; } }
+  var max = Math.max.apply(null, z);
+  var bal = document.getElementById("balken"), ach = document.getElementById("achse"), zah = document.getElementById("zahlen");
+  bal.innerHTML = ""; ach.innerHTML = ""; zah.innerHTML = "";
+  for (var j = 0; j < 26; j++){
+    var d = document.createElement("div");
+    d.style.height = max ? (z[j] / max * 100) + "%" : "0";
+    if (max && z[j] === max) d.className = "max";
+    bal.appendChild(d);
+    var s = document.createElement("span"); s.textContent = ABC[j]; ach.appendChild(s);
+    var c = document.createElement("span"); c.textContent = z[j] || ""; zah.appendChild(c);
+  }
+  var h = document.getElementById("haeufig");
+  if (!n){ h.textContent = "Noch kein Text."; return; }
+  var top = []; for (var q = 0; q < 26; q++) if (z[q] === max) top.push(ABC[q]);
+  h.textContent = n + " Buchstaben. Am häufigsten: " + top.join(", ") + " (" + max + "-mal). Stand dort im Klartext ein E, wäre der Schlüssel " +
+    top.map(function(b){ return mod(ABC.indexOf(b) - 4, 26); }).join(" oder ") + ".";
+}
+function alles(){ liste(); meldung(); haeufigkeit(); }
+
+function lade(){
+  var h = (location.hash || "").replace("#", "");
+  var s = SAETZE[h] || SAETZE.frei;
+  var zb = document.getElementById("zettel"); zb.innerHTML = "";
+  s.zettel.forEach(function(z, i){
+    var b = document.createElement("button"); b.type = "button"; b.textContent = z.name;
+    b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+    b.addEventListener("click", function(){
+      [].forEach.call(zb.children, function(x){ x.setAttribute("aria-pressed", "false"); });
+      b.setAttribute("aria-pressed", "true");
+      document.getElementById("geheim").value = z.text; markiert = {}; alles();
+    });
+    zb.appendChild(b);
+  });
+  document.getElementById("geheim").value = s.zettel.length ? s.zettel[0].text : "";
+  var a = document.getElementById("auftrag"); a.innerHTML = "";
+  var h2 = document.createElement("h2"); h2.textContent = "Auftrag"; var p = document.createElement("p"); p.textContent = s.auftrag;
+  a.appendChild(h2); a.appendChild(p);
+  markiert = {}; alles();
+}
+document.getElementById("geheim").addEventListener("input", function(){ markiert = {}; alles(); });
+window.addEventListener("hashchange", lade);
+lade();
+</script>
+</body>
+</html>
