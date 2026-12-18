@@ -39,7 +39,7 @@
   .frage p{margin:0 0 8px; font-weight:700;}
   table{border-collapse:collapse; width:100%; font-size:15px;}
   th,td{border:1px solid var(--grau); padding:4px 6px; text-align:center;}
-  th{background:#eef2f6;}
+  th{background:#eef2f6; white-space:pre-line;}
   td.mono{font-family:Consolas,monospace; font-weight:700; letter-spacing:1px; white-space:pre;}
   tr.neu{background:var(--gruenhell);}
   .tabwrap{max-height:320px; overflow:auto;}
@@ -112,6 +112,17 @@ function normal(t){ return t.toUpperCase().replace(/Ä/g,"AE").replace(/Ö/g,"OE
 function caesar(t, k){
   var s = normal(t), aus = "";
   for (var i = 0; i < s.length; i++){ var p = ABC.indexOf(s[i]); aus += p < 0 ? s[i] : ABC[mod(p + k, 26)]; }
+  return aus;
+}
+function vigenere(t, wort, rueck){
+  var s = normal(t), w = normal(wort).replace(/[^A-Z]/g, ""), aus = "", j = 0;
+  if (!w) return s;
+  for (var i = 0; i < s.length; i++){
+    var p = ABC.indexOf(s[i]);
+    if (p < 0){ aus += s[i]; continue; }
+    var k = ABC.indexOf(w[j % w.length]); j++;
+    aus += ABC[mod(p + (rueck ? -k : k), 26)];
+  }
   return aus;
 }
 function zeigeZ(z){ return z === " " ? "Leerzeichen" : z; }
@@ -250,6 +261,221 @@ var MASCHINEN = {
         case "ende": return { nach: null, text: "Fertig. Die Möwen lesen mit." };
       }
     }
+  }  ,
+
+  ds4: {
+    titel: "Die Gartenzaun-Maschine",
+    untertitel: "Abwechselnd oben und unten, dann erst oben, dann unten lesen",
+    varianten: [
+      { id: "richtig", name: "Plan der Pinguine" },
+      { id: "kaputt", name: "Pits Maschine" }
+    ],
+    eingaben: [
+      { id: "klar", typ: "text", label: "Klartext (Leerzeichen werden gestrichen)", wert: "EIS" }
+    ],
+    knoten: function(v){
+      return [
+        { id: "start", typ: "start", text: "Start", c: 0, r: 0 },
+        { id: "ein", typ: "io", text: "Eingabe: Klartext\nohne Leerzeichen", c: 0, r: 1 },
+        { id: "leer", typ: "aktion", text: "Setze oben und unten\nauf leer. Setze\nStelle auf 0.", c: 0, r: 2 },
+        { id: "weiter", typ: "frage", text: "Weitere\nBuchstaben?", c: 0, r: 3 },
+        { id: "nimm", typ: "aktion", text: "Nimm den nächsten\nBuchstaben. Erhöhe\nStelle um 1.", c: 0, r: 4 },
+        { id: "ungerade", typ: "frage", text: "Ist die Stelle\nungerade?", c: 0, r: 5 },
+        { id: "oben", typ: "aktion", text: "Hänge den\nBuchstaben an\noben an.", c: -1, r: 6 },
+        { id: "unten", typ: "aktion", text: "Hänge den\nBuchstaben an\nunten an.", c: 1, r: 6 },
+        { id: "aus", typ: "io", text: "Ausgabe: erst\noben, dann unten", c: 1, r: 3 },
+        { id: "ende", typ: "start", text: "Ende", c: 1, r: 4 }
+      ];
+    },
+    kanten: function(v){
+      var k = v === "kaputt";
+      return [
+        { von: "start", nach: "ein" }, { von: "ein", nach: "leer" }, { von: "leer", nach: "weiter" },
+        { von: "weiter", nach: "nimm", label: "ja" }, { von: "weiter", nach: "aus", label: "nein" },
+        { von: "aus", nach: "ende" }, { von: "nimm", nach: "ungerade" },
+        { von: "ungerade", nach: "oben", pkt: [[-1, 5]], label: k ? "nein" : "ja" },
+        { von: "ungerade", nach: "unten", pkt: [[1, 5]], label: k ? "ja" : "nein" },
+        { von: "oben", nach: "weiter", pkt: [[-1, 7], [-2, 7], [-2, 3]], rueck: true },
+        { von: "unten", nach: "weiter", pkt: [[1, 7], [-2, 7], [-2, 3]], rueck: true }
+      ];
+    },
+    spalten: ["Stelle", "Buchstabe", "ungerade?", "oben", "unten"],
+    mono: [3, 4],
+    werte: function(s){
+      return [["Klartext", s.klar], ["Stelle", s.stelle === null ? "–" : String(s.stelle)], ["Buchstabe", s.zeichen === null ? "–" : s.zeichen],
+        ["oben", s.oben === null ? "–" : (s.oben || "(leer)")], ["unten", s.unten === null ? "–" : (s.unten || "(leer)")]];
+    },
+    init: function(e){ return { klar: normal(e.klar).replace(/[^A-Z]/g, ""), stelle: null, pos: 0, zeichen: null, oben: null, unten: null }; },
+    schritt: function(id, s, v, log){
+      switch (id){
+        case "start": return { nach: "ein", text: "Die Gartenzaun-Maschine startet." };
+        case "ein": return { nach: "leer", text: "Eingabe gelesen: " + (s.klar || "(leer)") + "." };
+        case "leer": s.oben = ""; s.unten = ""; s.stelle = 0; return { nach: "weiter", text: "Oben und unten sind leer, Stelle ist 0." };
+        case "weiter":
+          var ja = s.pos < s.klar.length;
+          return { nach: ja ? "nimm" : "aus", text: ja ? "Es gibt noch Buchstaben: ja." : "Keine Buchstaben mehr: nein." };
+        case "nimm": s.zeichen = s.klar[s.pos]; s.pos++; s.stelle++;
+          log.neu([String(s.stelle), s.zeichen, "", s.oben, s.unten]);
+          return { nach: "ungerade", text: "Buchstabe " + s.zeichen + ", Stelle " + s.stelle + "." };
+        case "ungerade":
+          var u = s.stelle % 2 === 1; log.setze(2, u ? "ja" : "nein");
+          var nachOben = v === "kaputt" ? !u : u;
+          return { nach: nachOben ? "oben" : "unten", text: "Stelle " + s.stelle + (u ? " ist ungerade: ja." : " ist gerade: nein.") };
+        case "oben": s.oben += s.zeichen; log.setze(3, s.oben);
+          return { nach: "weiter", text: s.zeichen + " kommt nach oben." };
+        case "unten": s.unten += s.zeichen; log.setze(4, s.unten);
+          return { nach: "weiter", text: s.zeichen + " kommt nach unten." };
+        case "aus": var g = s.oben + s.unten; log.neu(["", "", "", "Ausgabe:", g || "(leer)"]);
+          return { nach: "ende", text: "Ausgabe: " + (g || "(leer)") };
+        case "ende": return { nach: null, text: "Fertig." };
+      }
+    }
+  },
+
+  ds5: {
+    titel: "Die Vigenère-Maschine",
+    untertitel: "Jeder Buchstabe bekommt seinen eigenen Caesar-Schlüssel",
+    varianten: [
+      { id: "richtig", name: "Plan der Pinguine" },
+      { id: "kaputt", name: "Pits zweite Maschine" }
+    ],
+    eingaben: [
+      { id: "klar", typ: "text", label: "Klartext", wert: "PIZZA" },
+      { id: "wort", typ: "text", label: "Schlüsselwort", wert: "EIS" }
+    ],
+    knoten: function(v){
+      return [
+        { id: "start", typ: "start", text: "Start", c: 0, r: 0 },
+        { id: "ein", typ: "io", text: "Eingabe: Klartext,\nSchlüsselwort", c: 0, r: 1 },
+        { id: "leer", typ: "aktion", text: "Setze Geheimtext\nauf leer", c: 0, r: 2 },
+        { id: "weiter", typ: "frage", text: "Weitere Zeichen\nim Klartext?", c: 0, r: 3 },
+        { id: "nimm", typ: "aktion", text: "Nimm das\nnächste Zeichen", c: 0, r: 4 },
+        { id: "buchst", typ: "frage", text: "Ist das Zeichen\nein Buchstabe?", c: 0, r: 5 },
+        { id: "schl", typ: "aktion", text: v === "kaputt" ? "Nimm den nächsten\nBuchstaben des\nSchlüsselworts." : "Nimm den nächsten\nSchlüsselbuchstaben.\nNach dem letzten\nwieder den ersten.", c: -1, r: 6 },
+        { id: "versch", typ: "aktion", text: "Verschiebe das\nZeichen um ihn.\nHänge es an.", c: -1, r: 7 },
+        { id: "unver", typ: "aktion", text: "Hänge das Zeichen\nunverändert an.", c: 1, r: 6 },
+        { id: "aus", typ: "io", text: "Ausgabe:\nGeheimtext", c: 1, r: 3 },
+        { id: "ende", typ: "start", text: "Ende", c: 1, r: 4 }
+      ];
+    },
+    kanten: function(v){
+      return [
+        { von: "start", nach: "ein" }, { von: "ein", nach: "leer" }, { von: "leer", nach: "weiter" },
+        { von: "weiter", nach: "nimm", label: "ja" }, { von: "weiter", nach: "aus", label: "nein" },
+        { von: "aus", nach: "ende" }, { von: "nimm", nach: "buchst" },
+        { von: "buchst", nach: "schl", pkt: [[-1, 5]], label: "ja" },
+        { von: "schl", nach: "versch" },
+        { von: "buchst", nach: "unver", pkt: [[1, 5]], label: "nein" },
+        { von: "versch", nach: "weiter", pkt: [[-1, 8], [-2, 8], [-2, 3]], rueck: true },
+        { von: "unver", nach: "weiter", pkt: [[1, 8], [-2, 8], [-2, 3]], rueck: true }
+      ];
+    },
+    spalten: ["Runde", "Zeichen", "Buchstabe?", "Schlüssel-\nbuchstabe", "Geheimtext bisher"],
+    mono: [4],
+    werte: function(s){
+      return [["Klartext", s.klar], ["Schlüsselwort", s.wort], ["Zeichen", s.zeichen === null ? "–" : zeigeZ(s.zeichen)],
+        ["Schlüsselbuchstabe", s.sb === null ? "–" : s.sb + " (verschiebt um " + ABC.indexOf(s.sb) + ")"],
+        ["Geheimtext", s.geheim === null ? "–" : (s.geheim || "(leer)")]];
+    },
+    init: function(e){ return { klar: normal(e.klar), wort: normal(e.wort).replace(/[^A-Z]/g, "") || "A", geheim: null, pos: 0, wpos: 0, zeichen: null, sb: null }; },
+    schritt: function(id, s, v, log){
+      switch (id){
+        case "start": return { nach: "ein", text: "Die Vigenère-Maschine startet." };
+        case "ein": return { nach: "leer", text: "Eingabe gelesen: " + s.klar + ", Schlüsselwort " + s.wort + "." };
+        case "leer": s.geheim = ""; return { nach: "weiter", text: "Der Geheimtext ist jetzt leer." };
+        case "weiter":
+          var ja = s.pos < s.klar.length;
+          if (ja) log.neu([log.anzahl() + 1, "", "", "", ""]);
+          return { nach: ja ? "nimm" : "aus", text: ja ? "Im Klartext gibt es noch Zeichen: ja." : "Keine weiteren Zeichen: nein." };
+        case "nimm": s.zeichen = s.klar[s.pos]; s.pos++; log.setze(1, zeigeZ(s.zeichen));
+          return { nach: "buchst", text: "Das nächste Zeichen ist " + zeigeZ(s.zeichen) + "." };
+        case "buchst":
+          var b = ABC.indexOf(s.zeichen) >= 0; log.setze(2, b ? "ja" : "nein");
+          return { nach: b ? "schl" : "unver", text: zeigeZ(s.zeichen) + (b ? " ist ein Buchstabe." : " ist kein Buchstabe.") };
+        case "schl":
+          if (s.wpos >= s.wort.length){
+            if (v === "kaputt"){ log.setze(3, "?"); return { nach: null, fehler: true, text: "Das Schlüsselwort " + s.wort + " hat keinen " + (s.wpos + 1) + ". Buchstaben. Die Maschine bleibt stehen." }; }
+            s.wpos = 0;
+          }
+          s.sb = s.wort[s.wpos]; s.wpos++; log.setze(3, s.sb);
+          return { nach: "versch", text: "Schlüsselbuchstabe " + s.sb + " (Nr. " + s.wpos + " im Schlüsselwort)." };
+        case "versch": var g = caesar(s.zeichen, ABC.indexOf(s.sb)); s.geheim += g; log.setze(4, s.geheim);
+          return { nach: "weiter", text: s.zeichen + " wird um " + ABC.indexOf(s.sb) + " verschoben: " + g + "." };
+        case "unver": s.geheim += s.zeichen; log.setze(3, "–"); log.setze(4, s.geheim);
+          return { nach: "weiter", text: zeigeZ(s.zeichen) + " wird unverändert angehängt. Es verbraucht keinen Schlüsselbuchstaben." };
+        case "aus": log.neu(["", "", "", "Ausgabe:", s.geheim || "(leer)"]);
+          return { nach: "ende", text: "Ausgabe: " + (s.geheim || "(leer)") };
+        case "ende": return { nach: null, text: "Fertig." };
+      }
+    }
+  },
+
+  ds6: {
+    titel: "Der Wörterbuchangriff",
+    untertitel: "Wahrscheinliche Wörter ausprobieren statt alle Schlüssel",
+    varianten: [
+      { id: "richtig", name: "Plan der Möwen" },
+      { id: "kaputt", name: "Plan von Möwe Kurt" }
+    ],
+    eingaben: [
+      { id: "geheim", typ: "text", label: "Geheimtext", wert: "COXMF PWUEE" },
+      { id: "woerter", typ: "text", label: "Wörterbuch (Wörter mit Komma trennen)", wert: "PIZZA, KAESE, SALAMI" }
+    ],
+    knoten: function(v){
+      return [
+        { id: "start", typ: "start", text: "Start", c: 0, r: 0 },
+        { id: "ein", typ: "io", text: "Eingabe: Geheimtext,\nWörterbuch", c: 0, r: 1 },
+        { id: "weiter", typ: "frage", text: "Weitere Wörter\nim Wörterbuch?", c: 0, r: 2 },
+        { id: "nimm", typ: "aktion", text: "Nimm das\nnächste Wort", c: 0, r: 3 },
+        { id: "entschl", typ: "aktion", text: "Entschlüssele den\nGeheimtext mit dem\nWort als Schlüssel", c: 0, r: 4 },
+        { id: "lesbar", typ: "frage", text: "Ist der Text\nlesbar?", c: 0, r: 5 },
+        { id: "aus", typ: "io", text: "Ausgabe: Wort\nund Klartext", c: 1, r: 6 },
+        { id: "ende", typ: "start", text: "Ende", c: 1, r: 7 },
+        { id: "nicht", typ: "io", text: "Ausgabe:\nnicht gefunden", c: 1, r: 2 },
+        { id: "ende2", typ: "start", text: "Ende", c: 1, r: 3 }
+      ];
+    },
+    kanten: function(v){
+      var k = v === "kaputt";
+      return [
+        { von: "start", nach: "ein" }, { von: "ein", nach: "weiter" },
+        { von: "weiter", nach: "nimm", label: "ja" }, { von: "weiter", nach: "nicht", label: "nein" },
+        { von: "nicht", nach: "ende2" }, { von: "nimm", nach: "entschl" }, { von: "entschl", nach: "lesbar" },
+        { von: "lesbar", nach: "aus", pkt: [[1, 5]], label: k ? "nein" : "ja" },
+        { von: "aus", nach: "ende" },
+        { von: "lesbar", nach: "weiter", pkt: [[-1, 5], [-1, 6], [-2, 6], [-2, 2]], label: k ? "ja" : "nein", rueck: true }
+      ];
+    },
+    spalten: ["Versuch", "Wort", "entschlüsselter Text", "lesbar?"],
+    mono: [2],
+    frage: function(s){ return "Du bist die Maschine. Ist „" + s.text + "“ lesbar?"; },
+    werte: function(s){
+      return [["Geheimtext", s.geheim], ["Wörterbuch", s.liste.join(", ") || "(leer)"], ["Wort", s.wort === null ? "–" : s.wort], ["Text", s.text === null ? "–" : s.text]];
+    },
+    init: function(e){
+      return { geheim: normal(e.geheim), liste: normal(e.woerter).split(/[,;\s]+/).map(function(w){ return w.replace(/[^A-Z]/g, ""); }).filter(function(w){ return w; }),
+        pos: 0, wort: null, text: null };
+    },
+    schritt: function(id, s, v, log, antwort){
+      switch (id){
+        case "start": return { nach: "ein", text: "Die Möwen-Maschine startet." };
+        case "ein": return { nach: "weiter", text: "Wörterbuch mit " + s.liste.length + " Wörtern geladen." };
+        case "weiter":
+          var ja = s.pos < s.liste.length;
+          return { nach: ja ? "nimm" : "nicht", text: ja ? "Es gibt noch Wörter: ja." : "Alle Wörter ausprobiert: nein." };
+        case "nimm": s.wort = s.liste[s.pos]; s.pos++; return { nach: "entschl", text: "Nächstes Wort: " + s.wort + "." };
+        case "entschl": s.text = vigenere(s.geheim, s.wort, true); log.neu([log.anzahl() + 1, s.wort, s.text, ""]);
+          return { nach: "lesbar", text: "Mit " + s.wort + " entsteht: " + s.text };
+        case "lesbar":
+          if (antwort === undefined) return { frage: true };
+          log.setze(3, antwort ? "ja" : "nein");
+          var raus = v === "kaputt" ? !antwort : antwort;
+          return { nach: raus ? "aus" : "weiter", text: antwort ? "Lesbar!" : "Nicht lesbar." };
+        case "aus": return { nach: "ende", text: "Ausgabe: Wort " + s.wort + ", Klartext " + s.text };
+        case "nicht": return { nach: "ende2", text: "Ausgabe: nicht gefunden. Das Schlüsselwort steht nicht im Wörterbuch." };
+        case "ende": case "ende2": return { nach: null, text: "Fertig." };
+      }
+    }
   }
 };
 
@@ -265,7 +491,8 @@ function el(name, attrs, text){
   if (text !== undefined) e.textContent = text;
   return e;
 }
-function halb(k, richtung){ var g = GROESSE[k.typ]; return richtung === "v" ? g[1] / 2 : g[0] / 2; }
+function hoehe(k){ var g = GROESSE[k.typ]; return (k.typ === "aktion" || k.typ === "io") ? Math.max(g[1], k.text.split("\n").length * 16 + 12) : g[1]; }
+function halb(k, richtung){ var g = GROESSE[k.typ]; return richtung === "v" ? hoehe(k) / 2 : g[0] / 2; }
 
 var M, V, S, LOG, aktuell, zustand, timer = null, schritte = 0, wartetFrage = false, kurtRunden = 0;
 
@@ -275,7 +502,7 @@ function zeichne(){
   var knoten = M.knoten(V), kanten = M.kanten(V), byId = {};
   knoten.forEach(function(k){ byId[k.id] = k; });
   var maxR = 0; knoten.forEach(function(k){ if (k.r > maxR) maxR = k.r; });
-  svg.setAttribute("viewBox", "0 0 720 " + (py(maxR + 1) + 10));
+  svg.setAttribute("viewBox", "0 0 720 " + (py(maxR + 1) + 30));
   var defs = el("defs", {});
   [["pf", "#333"], ["pfo", "#c45e00"]].forEach(function(m){
     var mk = el("marker", { id: m[0], viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
@@ -302,7 +529,7 @@ function zeichne(){
     }
   });
   knoten.forEach(function(k){
-    var x = px(k.c), y = py(k.r), g = GROESSE[k.typ], w = g[0], h = g[1], form;
+    var x = px(k.c), y = py(k.r), g = GROESSE[k.typ], w = g[0], h = hoehe(k), form;
     var kl = "kn " + (k.typ === "frage" ? "raute" : k.typ) + (k.id === aktuell ? " aktiv" : "");
     if (k.typ === "start") form = el("rect", { x: x - w/2, y: y - h/2, width: w, height: h, rx: h/2, "class": kl });
     else if (k.typ === "aktion") form = el("rect", { x: x - w/2, y: y - h/2, width: w, height: h, "class": kl });
@@ -337,7 +564,7 @@ function zeigeTrace(){
     if (i === LOG.zeilen.length - 1) r.className = "neu";
     z.forEach(function(w, j){
       var td = document.createElement("td");
-      if (j === z.length - 1 || (M === MASCHINEN.ds3 && j === 2)) td.className = "mono";
+      if (M.mono ? M.mono.indexOf(j) >= 0 : (j === z.length - 1 || (M === MASCHINEN.ds3 && j === 2))) td.className = "mono";
       td.textContent = w; r.appendChild(td);
     });
     t.appendChild(r);
@@ -378,7 +605,7 @@ function schritt(antwort){
   var erg = M.schritt(aktuell, zustand, V, LOG, antwort);
   if (erg.frage){
     wartetFrage = true; stop();
-    document.getElementById("frageText").textContent = "Du bist die Maschine. Ist „" + zustand.text + "“ lesbar?";
+    document.getElementById("frageText").textContent = M.frage ? M.frage(zustand) : "Du bist die Maschine. Ist „" + zustand.text + "“ lesbar?";
     document.getElementById("frage").className = "frage an";
     document.getElementById("schritt").disabled = true;
     meldung("Lies den Text. Entscheide: ja oder nein?");
@@ -391,7 +618,7 @@ function schritt(antwort){
   schritte++;
   var vorher = aktuell;
   aktuell = erg.nach;
-  var warn = false, text = erg.text;
+  var warn = !!erg.fehler, text = erg.text;
   if (M === MASCHINEN.ds3 && V === "kaputt" && vorher === "erhoehe"){ kurtRunden++; }
   if (kurtRunden >= 3){ text += " Schau dir die Spalte Schlüssel an. Was fällt dir auf?"; warn = true; }
   if (schritte > 400){ text = "Die Maschine hört nicht auf. Ist das eine Endlosschleife?"; warn = true; aktuell = null; }

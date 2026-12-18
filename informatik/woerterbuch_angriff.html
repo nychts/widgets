@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Der große Lauschangriff</title>
+<style>
+  :root{
+    --haupt:#14507d; --hell:#e3eef8; --gelb:#fff4d6; --gruen:#2a7a3b; --gruenhell:#e8f3ea;
+    --orange:#c45e00; --orangehell:#fdf1e5; --grau:#c9d6e3; --text:#2b2b2b; --textgrau:#555; --bg:#fbfcfe;
+    --nacht:#1e2a38;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; padding:16px; font-family:"Segoe UI",Cambria,Georgia,system-ui,sans-serif; color:var(--text); background:var(--bg); line-height:1.4;}
+  .wrap{max-width:1200px; margin:0 auto;}
+  header.top{background:var(--haupt); color:#fff; border-radius:8px; padding:12px 18px;}
+  header.top h1{font-size:26px; margin:0;}
+  header.top p{margin:4px 0 0; font-size:17px; opacity:.92;}
+  .funk{background:var(--nacht); color:#f2f2f2; border-radius:8px; padding:14px 18px; margin-top:12px;}
+  .funk small{color:#7fd1ff; font-weight:700; letter-spacing:1.5px; font-size:13px;}
+  .funk .mono{font-family:Consolas,monospace; font-size:24px; letter-spacing:2px; word-break:break-word; margin-top:4px;}
+  .funk input{width:100%; font-family:Consolas,monospace; font-size:20px; background:#2b3a4c; color:#fff; border:1px solid #47607a; border-radius:6px; padding:6px 8px; text-transform:uppercase; margin-top:6px;}
+  .layout{display:flex; flex-wrap:wrap; gap:14px; margin-top:12px;}
+  .box{background:#fff; border:1px solid var(--grau); border-radius:8px; padding:12px 14px;}
+  .links{flex:1 1 380px;} .rechts{flex:2 1 520px;}
+  .box h2{font-size:19px; margin:0 0 8px; color:var(--haupt);}
+  .zeile{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0;}
+  input[type=text]{font-size:22px; font-family:Consolas,monospace; padding:6px 10px; border:1px solid var(--grau); border-radius:6px; text-transform:uppercase; flex:1 1 180px;}
+  button{font-family:inherit; padding:8px 16px; border-radius:6px; cursor:pointer; font-size:18px; border:1px solid var(--grau); background:#fff; color:var(--haupt); min-height:46px;}
+  button.haupt{background:var(--orange); color:#fff; border-color:var(--orange); font-weight:700; font-size:20px;}
+  button:disabled{opacity:.45; cursor:default;}
+  button:focus-visible, input:focus-visible{outline:3px solid var(--orange); outline-offset:2px;}
+  .chips{display:flex; flex-wrap:wrap; gap:6px; min-height:48px; padding:6px; border:1px dashed var(--grau); border-radius:6px;}
+  .chip{font-family:Consolas,monospace; font-size:20px; font-weight:700; background:var(--hell); color:var(--haupt); border-radius:16px; padding:3px 4px 3px 12px; display:inline-flex; align-items:center; gap:4px;}
+  .chip button{min-height:30px; padding:0 8px; font-size:16px; border:none; background:transparent;}
+  .chip.dran{background:var(--orange); color:#fff;}
+  .chip.dran button{color:#fff;}
+  .chip.falsch{background:#eee; color:#888; text-decoration:line-through;}
+  .chip.treffer{background:var(--gruen); color:#fff;}
+  .leer{color:var(--textgrau); font-size:15px; padding:6px;}
+  table{border-collapse:collapse; width:100%;}
+  th,td{border:1px solid var(--grau); padding:6px 8px; text-align:left; font-size:17px;}
+  th{background:#eef2f6;}
+  td.mono{font-family:Consolas,monospace; font-weight:700; letter-spacing:1px;}
+  tr.ja td{background:var(--gruenhell);}
+  .tabwrap{max-height:340px; overflow:auto;}
+  .banner{display:none; margin-top:12px; padding:16px; border-radius:8px; font-size:22px; font-weight:700; text-align:center;}
+  .banner.an{display:block;}
+  .banner.gut{background:var(--gruenhell); color:var(--gruen); border:2px solid var(--gruen);}
+  .banner.nichts{background:var(--orangehell); color:var(--orange); border:2px solid var(--orange);}
+  .banner .klein{display:block; font-size:17px; font-weight:400; color:var(--text); margin-top:6px;}
+  .zaehler{font-size:17px; color:var(--textgrau);}
+  .zaehler b{color:var(--haupt); font-size:22px;}
+  label{font-size:14px; color:var(--textgrau);}
+  footer{margin-top:18px; font-size:12px; color:var(--textgrau);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 id="titel">Der große Lauschangriff</h1>
+    <p id="untertitel">Die Möwen probieren wahrscheinliche Wörter als Schlüsselwort</p>
+  </header>
+
+  <div class="funk">
+    <small id="funkTitel">ABGEFANGEN VON DEN RAUBMÖWEN · VIGENÈRE</small>
+    <div class="mono" id="geheimAnzeige"></div>
+    <input type="text" id="geheimEingabe" aria-label="Geheimtext eingeben" autocomplete="off" spellcheck="false" style="display:none">
+  </div>
+
+  <div class="layout">
+    <div class="box links">
+      <h2>Unser Wörterbuch</h2>
+      <div class="zeile">
+        <label for="neu" class="sr" style="position:absolute;left:-9999px">Neues Wort</label>
+        <input type="text" id="neu" placeholder="Wort eintippen" autocomplete="off" spellcheck="false">
+        <button type="button" id="dazu">Hinzufügen</button>
+      </div>
+      <div class="chips" id="chips" aria-live="polite"></div>
+      <div class="zeile" style="margin-top:12px">
+        <button type="button" class="haupt" id="los">Angriff starten ▶</button>
+        <button type="button" id="tempo" aria-pressed="false">Schneller</button>
+        <button type="button" id="leeren">Wörterbuch leeren</button>
+      </div>
+      <p class="zaehler">Versuche: <b id="versuche">0</b></p>
+    </div>
+    <div class="box rechts">
+      <h2>Was die Möwen-Maschine ausprobiert</h2>
+      <div class="tabwrap">
+        <table>
+          <thead><tr><th>Nr.</th><th>Wort</th><th>entschlüsselter Text</th><th>lesbar?</th></tr></thead>
+          <tbody id="liste"></tbody>
+        </table>
+      </div>
+      <div class="banner" id="banner" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+  <footer>Der große Lauschangriff · Informatik · frei nutzbar</footer>
+</div>
+
+<script>
+"use strict";
+/* ===== Datensätze (Hash wählt den Satz) ===== */
+var SAETZE = {
+  ds6: {
+    titel: "Der große Lauschangriff",
+    geheim: "VIP NQCW PTZLI COXMF UGRREZ CE ANHF. JATEE YQL EITDI CAPSQ.",
+    woerter: []
+  },
+  frei: {
+    titel: "Wörterbuchangriff",
+    geheim: "",
+    woerter: []
+  }
+};
+/* Wörter, an denen die Maschine einen lesbaren Text erkennt */
+var BEKANNT = ("DIE DER DAS UND IST IM IN AM UM AN AUF MIT FUER VON ZU ZUM ZUR NICHT WIR IHR SIE ER ES ICH DU EIN EINE " +
+  "NEUE NEU PIZZA KOMMT KOMMEN MORGEN HEUTE ACHT BITTE EXTRA KAESE FISCH FISCHE TREFFEN TREFFPUNKT STATION " +
+  "PINGUINE PINGUIN MOEWEN MOEWE JETZT DENN ABER ODER WENN DANN NUR NOCH SCHON HIER DORT UHR SALAMI " +
+  "GEHEIM NACHRICHT SCHLUESSEL WORT EIS EISBERG KALT ALLE VIEL GUT").split(" ");
+
+/* ===== ab hier: Mechanik ===== */
+var ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+function mod(n, m){ return ((n % m) + m) % m; }
+function normal(t){ return t.toUpperCase().replace(/Ä/g,"AE").replace(/Ö/g,"OE").replace(/Ü/g,"UE").replace(/ß/g,"SS"); }
+function entschluessele(t, wort){
+  var s = normal(t), w = normal(wort).replace(/[^A-Z]/g, ""), aus = "", j = 0;
+  if (!w) return s;
+  for (var i = 0; i < s.length; i++){
+    var p = ABC.indexOf(s[i]);
+    if (p < 0){ aus += s[i]; continue; }
+    aus += ABC[mod(p - ABC.indexOf(w[j % w.length]), 26)]; j++;
+  }
+  return aus;
+}
+function lesbar(t){
+  var w = t.split(/[^A-Z]+/).filter(function(x){ return x; });
+  if (!w.length) return false;
+  var treffer = w.filter(function(x){ return BEKANNT.indexOf(x) >= 0; }).length;
+  return treffer / w.length >= 0.6;
+}
+var SATZ, woerter = [], marke = {}, timer = null, schnell = false, versuche = 0;
+
+function zeigeChips(){
+  var c = document.getElementById("chips"); c.innerHTML = "";
+  if (!woerter.length){ var l = document.createElement("span"); l.className = "leer"; l.textContent = "Noch leer. Ruft Wörter zu, die zu den Hinweisen passen."; c.appendChild(l); return; }
+  woerter.forEach(function(w, i){
+    var s = document.createElement("span"); s.className = "chip" + (marke[i] ? " " + marke[i] : "");
+    s.appendChild(document.createTextNode(w));
+    var x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", w + " entfernen");
+    x.addEventListener("click", function(){ if (timer) return; woerter.splice(i, 1); marke = {}; zeigeChips(); });
+    s.appendChild(x); c.appendChild(s);
+  });
+}
+function dazu(){
+  var f = document.getElementById("neu");
+  normal(f.value).split(/[,;\s]+/).map(function(w){ return w.replace(/[^A-Z]/g, ""); }).filter(function(w){ return w; })
+    .forEach(function(w){ if (woerter.indexOf(w) < 0) woerter.push(w); });
+  f.value = ""; f.focus(); marke = {}; zeigeChips();
+}
+function geheim(){ return SATZ.geheim || normal(document.getElementById("geheimEingabe").value); }
+function zeile(nr, w, t, ok){
+  var tr = document.createElement("tr"); if (ok) tr.className = "ja";
+  [String(nr), w, t, ok ? "ja ✓" : "nein"].forEach(function(x, i){
+    var td = document.createElement("td"); td.textContent = x; if (i === 1 || i === 2) td.className = "mono"; tr.appendChild(td);
+  });
+  var b = document.getElementById("liste"); b.appendChild(tr);
+  var w2 = b.closest(".tabwrap"); w2.scrollTop = w2.scrollHeight;
+}
+function banner(art, text, klein){
+  var b = document.getElementById("banner"); b.className = "banner an " + art; b.textContent = text;
+  if (klein){ var s = document.createElement("span"); s.className = "klein"; s.textContent = klein; b.appendChild(s); }
+}
+function stopp(){ if (timer){ clearTimeout(timer); timer = null; } document.getElementById("los").disabled = false; }
+function angriff(){
+  if (timer) return;
+  if (!woerter.length){ banner("nichts", "Das Wörterbuch ist leer.", "Ruft zuerst ein paar Wörter zu."); return; }
+  if (!geheim()){ banner("nichts", "Es fehlt der Geheimtext."); return; }
+  document.getElementById("liste").innerHTML = ""; document.getElementById("banner").className = "banner";
+  marke = {}; versuche = 0; document.getElementById("versuche").textContent = "0";
+  document.getElementById("los").disabled = true;
+  var i = 0;
+  function schritt(){
+    if (i >= woerter.length){
+      stopp(); zeigeChips();
+      banner("nichts", "Kein Wort hat gepasst.", "Das Schlüsselwort steht nicht im Wörterbuch. Braucht ihr noch einen Hinweis aus dem Mitschnitt?");
+      return;
+    }
+    marke[i] = "dran"; zeigeChips();
+    var w = woerter[i], t = entschluessele(geheim(), w), ok = lesbar(t);
+    versuche++; document.getElementById("versuche").textContent = String(versuche);
+    zeile(versuche, w, t, ok);
+    marke[i] = ok ? "treffer" : "falsch";
+    timer = setTimeout(function(){
+      zeigeChips();
+      if (ok){
+        stopp();
+        var n = w.length, alle = Math.pow(26, n);
+        banner("gut", "Geknackt mit " + w + " nach " + versuche + (versuche === 1 ? " Versuch!" : " Versuchen!"),
+          "Klartext: " + t + "  ·  Alle Schlüsselwörter mit " + n + " Buchstaben durchzuprobieren wären " + alle.toLocaleString("de-DE") + " Versuche.");
+        return;
+      }
+      i++; timer = setTimeout(schritt, schnell ? 150 : 700);
+    }, schnell ? 150 : 700);
+  }
+  schritt();
+}
+function lade(){
+  stopp();
+  var h = (location.hash || "").replace("#", "");
+  SATZ = SAETZE[h] || SAETZE.frei;
+  document.getElementById("titel").textContent = SATZ.titel;
+  document.getElementById("geheimAnzeige").textContent = SATZ.geheim;
+  document.getElementById("geheimEingabe").style.display = SATZ.geheim ? "none" : "block";
+  woerter = SATZ.woerter.slice(); marke = {}; versuche = 0;
+  document.getElementById("versuche").textContent = "0";
+  document.getElementById("liste").innerHTML = ""; document.getElementById("banner").className = "banner";
+  zeigeChips();
+}
+document.getElementById("dazu").addEventListener("click", dazu);
+document.getElementById("neu").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); dazu(); } });
+document.getElementById("los").addEventListener("click", angriff);
+document.getElementById("leeren").addEventListener("click", function(){ if (timer) return; woerter = []; marke = {}; zeigeChips(); });
+document.getElementById("tempo").addEventListener("click", function(){
+  schnell = !schnell; this.setAttribute("aria-pressed", schnell); this.textContent = schnell ? "Langsamer" : "Schneller";
+});
+window.addEventListener("hashchange", lade);
+lade();
+</script>
+</body>
+</html>
